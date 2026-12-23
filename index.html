@@ -67,19 +67,13 @@
       margin-bottom: 44px;
     }
 
-    .meta {
+    .card-top {
       display: flex;
-      justify-content: flex-end;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 20px;
       flex-wrap: wrap;
-    }
-
-    .problem-date {
-      font-size: 0.85rem;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
     }
 
     .btn-today {
@@ -102,8 +96,8 @@
       font-family: 'Noto Serif KR', serif;
       font-size: 1.35rem;
       font-weight: 700;
-      margin-bottom: 20px;
       line-height: 1.4;
+      font-variant-numeric: tabular-nums;
     }
 
     .problem-body {
@@ -215,14 +209,7 @@
     .archive-title {
       font-weight: 500;
       font-size: 0.95rem;
-    }
-
-    .archive-meta {
-      font-size: 0.82rem;
-      color: var(--muted);
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      margin-left: 12px;
     }
 
     .empty-msg {
@@ -245,11 +232,10 @@
     </header>
 
     <main id="main-card" class="card">
-      <div class="meta">
-        <span class="problem-date" id="p-date"></span>
+      <div class="card-top">
+        <h1 class="problem-title" id="p-title">문제를 불러오는 중...</h1>
         <button id="btn-today" class="btn-today" type="button" hidden>오늘의 문제로</button>
       </div>
-      <h1 class="problem-title" id="p-title">문제를 불러오는 중...</h1>
       <div class="problem-body" id="p-body"></div>
 
       <div class="actions">
@@ -279,6 +265,12 @@
       const mm = String(d.getMonth() + 1).padStart(2, '0');
       const dd = String(d.getDate()).padStart(2, '0');
       return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatDateTitle(dateStr) {
+      const cleaned = String(dateStr || '').trim();
+      if (!cleaned) return '날짜 미정';
+      return cleaned.replaceAll('-', '.');
     }
 
     function addDays(dateStr, days) {
@@ -316,8 +308,7 @@
     }
 
     function renderError(message) {
-      setText('p-date', currentToday);
-      setText('p-title', '문제를 불러올 수 없습니다.');
+      setText('p-title', formatDateTitle(currentToday));
       setText('p-body', message);
       document.getElementById('btn-today').hidden = true;
       document.getElementById('btn-solution').disabled = true;
@@ -328,8 +319,7 @@
       const unlocked = isSolutionUnlocked(item.date, currentToday);
       const unlockDate = addDays(item.date, 1);
 
-      setText('p-date', item.date || '');
-      setText('p-title', item.title || '제목 없음');
+      setText('p-title', formatDateTitle(item.date));
       setText('p-body', item.problem || '');
 
       const btnToday = document.getElementById('btn-today');
@@ -359,7 +349,7 @@
 
     async function init() {
       currentToday = getLocalTodayString();
-      setText('today-date', currentToday.replaceAll('-', '.'));
+      setText('today-date', formatDateTitle(currentToday));
 
       const archiveList = document.getElementById('archive-list');
       archiveList.textContent = '';
@@ -402,14 +392,9 @@
 
           const title = document.createElement('span');
           title.className = 'archive-title';
-          title.textContent = item.title || '제목 없음';
-
-          const meta = document.createElement('span');
-          meta.className = 'archive-meta';
-          meta.textContent = item.date || '';
+          title.textContent = formatDateTitle(item.date);
 
           li.appendChild(title);
-          li.appendChild(meta);
           li.addEventListener('click', () => showProblem(item, false));
           archiveList.appendChild(li);
         });
