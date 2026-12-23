@@ -89,11 +89,33 @@
       color: var(--accent);
     }
 
-    .problem-date {
+    .meta-right {
       margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .problem-date {
       font-size: 0.85rem;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
+    }
+
+    .btn-today {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .btn-today:hover:not(:disabled) {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
     }
 
     .problem-title {
@@ -246,7 +268,10 @@
       <div class="meta">
         <span class="badge subject" id="p-subject"></span>
         <span class="badge" id="p-difficulty"></span>
-        <span class="problem-date" id="p-date"></span>
+        <div class="meta-right">
+          <span class="problem-date" id="p-date"></span>
+          <button id="btn-today" class="btn-today" type="button" hidden>오늘의 문제로</button>
+        </div>
       </div>
       <h1 class="problem-title" id="p-title">문제를 불러오는 중...</h1>
       <div class="problem-body" id="p-body"></div>
@@ -276,6 +301,7 @@
 
   <script>
     let currentToday = '';
+    let latestProblem = null;
 
     function getLocalTodayString() {
       const d = new Date();
@@ -325,12 +351,13 @@
       setText('p-date', currentToday);
       setText('p-title', '문제를 불러올 수 없습니다.');
       setText('p-body', message);
+      document.getElementById('btn-today').hidden = true;
       document.getElementById('btn-hint').disabled = true;
       document.getElementById('btn-solution').disabled = true;
       setText('solution-notice', '');
     }
 
-    function showProblem(item) {
+    function showProblem(item, isLatest = false) {
       const unlocked = isSolutionUnlocked(item.date, currentToday);
       const unlockDate = addDays(item.date, 1);
 
@@ -340,6 +367,9 @@
       setText('p-title', item.title || '제목 없음');
       setText('p-body', item.problem || '');
       setText('p-hint', item.hint || '등록된 힌트가 없습니다.');
+
+      const btnToday = document.getElementById('btn-today');
+      btnToday.hidden = Boolean(isLatest || !latestProblem);
 
       const btnHint = document.getElementById('btn-hint');
       const btnSolution = document.getElementById('btn-solution');
@@ -396,7 +426,8 @@
           return;
         }
 
-        showProblem(published[0]);
+        latestProblem = published[0];
+        showProblem(latestProblem, true);
 
         const past = published.slice(1);
         if (past.length === 0) {
@@ -421,13 +452,18 @@
 
           li.appendChild(title);
           li.appendChild(meta);
-          li.addEventListener('click', () => showProblem(item));
+          li.addEventListener('click', () => showProblem(item, false));
           archiveList.appendChild(li);
         });
       } catch (err) {
         renderError(err && err.message ? err.message : '알 수 없는 오류가 발생했습니다.');
       }
     }
+
+    document.getElementById('btn-today').addEventListener('click', function () {
+      if (!latestProblem) return;
+      showProblem(latestProblem, true);
+    });
 
     document.getElementById('btn-hint').addEventListener('click', function () {
       if (this.disabled) return;
