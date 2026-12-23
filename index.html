@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘의 수학 — Daily Math</title>
+  <!-- KaTeX (수식 렌더링) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <!-- 폰트 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=Pretendard:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #faf9f6;          /* 따뜻한 종이 톤 */
+      --surface: #ffffff;
+      --text: #1c1c1a;
+      --muted: #6b6b66;
+      --border: #e5e2d9;
+      --accent: #1d4ed8;      /* 차분한 잉크 블루 */
+      --accent-soft: #eff6ff;
+      --badge-bg: #f1efe8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.75;
+      padding: 40px 20px 80px;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid var(--text);
+      padding-bottom: 14px;
+      margin-bottom: 36px;
+    }
+
+    .brand {
+      font-family: 'Noto Serif KR', serif;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .today-date {
+      font-size: 0.9rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 36px 32px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+      margin-bottom: 44px;
+    }
+
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--badge-bg);
+      color: var(--text);
+    }
+
+    .badge.subject {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .problem-date {
+      margin-left: auto;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .problem-title {
+      font-family: 'Noto Serif KR', serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      line-height: 1.4;
+    }
+
+    .problem-body {
+      font-family: 'Noto Serif KR', serif;
+      font-size: 1.05rem;
+      margin-bottom: 28px;
+      word-break: keep-all;
+    }
+
+    .problem-body .katex-display {
+      margin: 18px 0;
+      overflow-x: auto;
+      padding: 4px 0;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: 'Pretendard', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      border-color: var(--text);
+    }
+
+    button.active {
+      background: var(--text);
+      color: #ffffff;
+      border-color: var(--text);
+    }
+
+    .panel {
+      display: none;
+      margin-top: 20px;
+      padding: 20px;
+      background: var(--bg);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.96rem;
+    }
+
+    .panel.open {
+      display: block;
+    }
+
+    .panel-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .archive-section h2 {
+      font-family: 'Noto Serif KR', serif;
+      font-size: 1.1rem;
+      margin-bottom: 14px;
+      color: var(--muted);
+    }
+
+    .archive-list {
+      list-style: none;
+      border-top: 1px solid var(--border);
+    }
+
+    .archive-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 13px 6px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .archive-item:hover {
+      background: rgba(0, 0, 0, 0.02);
+    }
+
+    .archive-title {
+      font-weight: 500;
+      font-size: 0.95rem;
+    }
+
+    .archive-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      margin-left: 12px;
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      font-size: 0.92rem;
+      padding: 16px 0;
+    }
+
+    @media (max-width: 600px) {
+      .card { padding: 26px 20px; }
+      header { flex-direction: column; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">오늘의 수학</div>
+      <div class="today-date" id="today-date"></div>
+    </header>
+
+    <main id="main-card" class="card">
+      <div class="meta">
+        <span class="badge subject" id="p-subject"></span>
+        <span class="badge" id="p-difficulty"></span>
+        <span class="problem-date" id="p-date"></span>
+      </div>
+      <h1 class="problem-title" id="p-title">문제를 불러오는 중...</h1>
+      <div class="problem-body" id="p-body"></div>
+
+      <div class="actions">
+        <button id="btn-hint" type="button">힌트 보기</button>
+        <button id="btn-solution" type="button">풀이 보기</button>
+      </div>
+
+      <div id="panel-hint" class="panel">
+        <div class="panel-label">Hint</div>
+        <div id="p-hint"></div>
+      </div>
+
+      <div id="panel-solution" class="panel">
+        <div class="panel-label">Solution</div>
+        <div id="p-solution"></div>
+      </div>
+    </main>
+
+    <section class="archive-section">
+      <h2>지난 문제 아카이브</h2>
+      <ul class="archive-list" id="archive-list"></ul>
+    </section>
+  </div>
+
+  <script>
+    function getLocalTodayString() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function renderMath(el) {
+      if (window.renderMathInElement) {
+        renderMathInElement(el, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    }
+
+    function showProblem(item) {
+      document.getElementById('p-subject').textContent = item.subject;
+      document.getElementById('p-difficulty').textContent = item.difficulty;
+      document.getElementById('p-date').textContent = item.date;
+      document.getElementById('p-title').textContent = item.title;
+      document.getElementById('p-body').innerHTML = item.problem;
+      document.getElementById('p-hint').innerHTML = item.hint;
+      document.getElementById('p-solution').innerHTML = item.solution;
+
+      // 패널 초기화
+      document.getElementById('panel-hint').classList.remove('open');
+      document.getElementById('panel-solution').classList.remove('open');
+      document.getElementById('btn-hint').classList.remove('active');
+      document.getElementById('btn-solution').classList.remove('active');
+
+      renderMath(document.getElementById('main-card'));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function init() {
+      const today = getLocalTodayString();
+      document.getElementById('today-date').textContent = today.replaceAll('-', '.');
+
+      const res = await fetch('./problems.json');
+      const allProblems = await res.json();
+
+      // 날짜순(최신순) 정렬, 미래 날짜는 숨김
+      const published = allProblems
+        .filter(p => p.date <= today)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      if (published.length === 0) {
+        document.getElementById('p-title').textContent = '아직 공개된 문제가 없습니다.';
+        return;
+      }
+
+      // 오늘 날짜 문제가 있으면 그걸, 없으면 가장 최근 문제를 표시
+      showProblem(published[0]);
+
+      const archiveList = document.getElementById('archive-list');
+      const pastProblems = published.slice(1);
+
+      if (pastProblems.length === 0) {
+        archiveList.innerHTML = '<li class="empty-msg">아직 쌓인 지난 문제가 없습니다.</li>';
+      } else {
+        pastProblems.forEach(item => {
+          const li = document.createElement('li');
+          li.className = 'archive-item';
+          li.innerHTML = `
+            <span class="archive-title">${item.title}</span>
+            <span class="archive-meta">${item.subject} · ${item.date}</span>
+          `;
+          li.addEventListener('click', () => showProblem(item));
+          archiveList.appendChild(li);
+        });
+      }
+    }
+
+    // 힌트 / 풀이 토글
+    document.getElementById('btn-hint').addEventListener('click', function () {
+      this.classList.toggle('active');
+      document.getElementById('panel-hint').classList.toggle('open');
+    });
+
+    document.getElementById('btn-solution').addEventListener('click', function () {
+      this.classList.toggle('active');
+      document.getElementById('panel-solution').classList.toggle('open');
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // KaTeX 로드 완료 후 실행
+      setTimeout(init, 100);
+    });
+  </script>
+</body>
+</html>
