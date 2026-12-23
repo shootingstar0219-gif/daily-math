@@ -162,6 +162,17 @@
       color: var(--muted);
     }
 
+    .btn-danger {
+      color: #b91c1c;
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      border-color: #b91c1c;
+      background: #fee2e2;
+    }
+
     .solution-notice {
       font-size: 0.84rem;
       color: var(--muted);
@@ -205,13 +216,22 @@
       margin-bottom: 12px;
     }
 
-    .photo-preview {
+    .photo-box {
       display: none;
+      margin-bottom: 12px;
+    }
+
+    .photo-box.open {
+      display: block;
+    }
+
+    .photo-preview {
+      display: block;
       max-width: 100%;
       max-height: 260px;
       border-radius: 8px;
       border: 1px solid var(--border);
-      margin-bottom: 12px;
+      margin-bottom: 8px;
     }
 
     .answer-input {
@@ -315,14 +335,17 @@
 
       <div class="upload-row">
         <label class="badge" style="cursor: pointer;">
-          손글씨 사진 업로드
-          <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
+          사진 선택(갤러리·카메라)
+          <input id="photo-input" type="file" accept="image/*" hidden />
         </label>
         <button id="btn-ocr" type="button" disabled>사진을 수식으로 변환</button>
         <span id="ocr-status" class="solution-notice"></span>
       </div>
 
-      <img id="photo-preview" class="photo-preview" alt="업로드한 풀이 미리보기" />
+      <div id="photo-box" class="photo-box">
+        <img id="photo-preview" class="photo-preview" alt="업로드한 풀이 미리보기" />
+        <button id="btn-clear-photo" class="btn-danger" type="button">사진 삭제</button>
+      </div>
 
       <textarea
         id="answer-input"
@@ -520,7 +543,9 @@
     let compressedImageMime = 'image/jpeg';
 
     const photoInput = document.getElementById('photo-input');
+    const photoBox = document.getElementById('photo-box');
     const photoPreview = document.getElementById('photo-preview');
+    const btnClearPhoto = document.getElementById('btn-clear-photo');
     const btnOcr = document.getElementById('btn-ocr');
     const ocrStatus = document.getElementById('ocr-status');
     const answerInput = document.getElementById('answer-input');
@@ -530,6 +555,16 @@
     const gradeStatus = document.getElementById('grade-status');
     const panelGrade = document.getElementById('panel-grade');
     const gradeResult = document.getElementById('grade-result');
+
+    function clearSelectedPhoto(statusMessage = '') {
+      compressedImageBase64 = '';
+      compressedImageMime = 'image/jpeg';
+      photoInput.value = '';
+      photoPreview.removeAttribute('src');
+      photoBox.classList.remove('open');
+      btnOcr.disabled = true;
+      ocrStatus.textContent = statusMessage;
+    }
 
     function updateAnswerPreview() {
       answerPreviewText.textContent = answerInput.value || '(입력한 답안이 여기에 수식으로 렌더링됩니다.)';
@@ -558,12 +593,20 @@
         compressedImageBase64 = dataUrl.split(',')[1];
 
         photoPreview.src = dataUrl;
-        photoPreview.style.display = 'block';
+        photoBox.classList.add('open');
         btnOcr.disabled = false;
         ocrStatus.textContent = '사진 준비 완료';
         URL.revokeObjectURL(url);
       };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        clearSelectedPhoto('이미지를 불러올 수 없습니다.');
+      };
       img.src = url;
+    });
+
+    btnClearPhoto.addEventListener('click', () => {
+      clearSelectedPhoto('사진이 삭제되었습니다.');
     });
 
     btnOcr.addEventListener('click', async () => {
@@ -591,7 +634,7 @@
       } catch (err) {
         ocrStatus.textContent = `오류: ${err.message}`;
       } finally {
-        btnOcr.disabled = false;
+        btnOcr.disabled = Boolean(!compressedImageBase64);
       }
     });
 
