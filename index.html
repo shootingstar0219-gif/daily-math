@@ -64,7 +64,7 @@
       border-radius: 12px;
       padding: 36px 32px;
       box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
-      margin-bottom: 44px;
+      margin-bottom: 28px;
     }
 
     .card-top {
@@ -74,6 +74,17 @@
       gap: 12px;
       margin-bottom: 20px;
       flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--badge-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      display: inline-block;
     }
 
     .btn-today {
@@ -180,6 +191,56 @@
       margin-bottom: 6px;
     }
 
+    .submission-title {
+      font-family: 'Noto Serif KR', serif;
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+    }
+
+    .upload-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .photo-preview {
+      display: none;
+      max-width: 100%;
+      max-height: 260px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .answer-input {
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-family: inherit;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      background: var(--bg);
+      color: var(--text);
+      resize: vertical;
+    }
+
+    .preview-panel {
+      margin-top: 12px;
+      background: var(--surface);
+      border-left-color: var(--border);
+    }
+
+    .preview-body {
+      margin-bottom: 0;
+    }
+
+    .archive-section {
+      margin-top: 44px;
+    }
+
     .archive-section h2 {
       font-family: 'Noto Serif KR', serif;
       font-size: 1.1rem;
@@ -249,6 +310,43 @@
       </div>
     </main>
 
+    <section id="submission-box" class="card">
+      <h2 class="submission-title">답안 제출 및 논리 검토</h2>
+
+      <div class="upload-row">
+        <label class="badge" style="cursor: pointer;">
+          손글씨 사진 업로드
+          <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
+        </label>
+        <button id="btn-ocr" type="button" disabled>사진을 수식으로 변환</button>
+        <span id="ocr-status" class="solution-notice"></span>
+      </div>
+
+      <img id="photo-preview" class="photo-preview" alt="업로드한 풀이 미리보기" />
+
+      <textarea
+        id="answer-input"
+        class="answer-input"
+        rows="7"
+        placeholder="증명 과정이나 답안을 입력하세요. ($...$, $$...$$ 지원)"
+      ></textarea>
+
+      <div id="answer-preview" class="panel open preview-panel">
+        <div class="panel-label">수식 미리보기</div>
+        <div id="answer-preview-text" class="problem-body preview-body"></div>
+      </div>
+
+      <div class="actions" style="margin-top: 14px;">
+        <button id="btn-grade" type="button">Gemini 논리 채점</button>
+        <span id="grade-status" class="solution-notice"></span>
+      </div>
+
+      <div id="panel-grade" class="panel">
+        <div class="panel-label">AI Grading</div>
+        <div id="grade-result"></div>
+      </div>
+    </section>
+
     <section class="archive-section">
       <h2>지난 문제 아카이브</h2>
       <ul class="archive-list" id="archive-list"></ul>
@@ -308,6 +406,7 @@
     }
 
     function renderError(message) {
+      window.__currentProblem = null;
       setText('p-title', formatDateTitle(currentToday));
       setText('p-body', message);
       document.getElementById('btn-today').hidden = true;
@@ -316,6 +415,7 @@
     }
 
     function showProblem(item, isLatest = false) {
+      window.__currentProblem = item;
       const unlocked = isSolutionUnlocked(item.date, currentToday);
       const unlockDate = addDays(item.date, 1);
 
@@ -414,7 +514,127 @@
       document.getElementById('panel-solution').classList.toggle('open');
     });
 
-    document.addEventListener('DOMContentLoaded', init);
+    // --- 답안 입력 · 사진 OCR · Gemini 논리 채점 ---
+    const API_BASE = 'https://YOUR-WORKER-SUBDOMAIN.workers.dev';
+    let compressedImageBase64 = '';
+    let compressedImageMime = 'image/jpeg';
+
+    const photoInput = document.getElementById('photo-input');
+    const photoPreview = document.getElementById('photo-preview');
+    const btnOcr = document.getElementById('btn-ocr');
+    const ocrStatus = document.getElementById('ocr-status');
+    const answerInput = document.getElementById('answer-input');
+    const answerPreviewEl = document.getElementById('answer-preview');
+    const answerPreviewText = document.getElementById('answer-preview-text');
+    const btnGrade = document.getElementById('btn-grade');
+    const gradeStatus = document.getElementById('grade-status');
+    const panelGrade = document.getElementById('panel-grade');
+    const gradeResult = document.getElementById('grade-result');
+
+    function updateAnswerPreview() {
+      answerPreviewText.textContent = answerInput.value || '(입력한 답안이 여기에 수식으로 렌더링됩니다.)';
+      renderMath(answerPreviewEl);
+    }
+
+    answerInput.addEventListener('input', updateAnswerPreview);
+
+    photoInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const maxSide = 1800;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        compressedImageMime = 'image/jpeg';
+        compressedImageBase64 = dataUrl.split(',')[1];
+
+        photoPreview.src = dataUrl;
+        photoPreview.style.display = 'block';
+        btnOcr.disabled = false;
+        ocrStatus.textContent = '사진 준비 완료';
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    });
+
+    btnOcr.addEventListener('click', async () => {
+      if (!compressedImageBase64) return;
+      btnOcr.disabled = true;
+      ocrStatus.textContent = '손글씨를 수식으로 변환 중...';
+      try {
+        const res = await fetch(`${API_BASE}/api/ocr`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mimeType: compressedImageMime,
+            imageBase64: compressedImageBase64
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '변환 실패');
+
+        const converted = data.latex || '';
+        answerInput.value = answerInput.value
+          ? `${answerInput.value}\n\n${converted}`
+          : converted;
+        updateAnswerPreview();
+        ocrStatus.textContent = '변환 완료 — 수식 오탈자를 검수하세요.';
+      } catch (err) {
+        ocrStatus.textContent = `오류: ${err.message}`;
+      } finally {
+        btnOcr.disabled = false;
+      }
+    });
+
+    btnGrade.addEventListener('click', async () => {
+      const activeItem = window.__currentProblem;
+      const userAnswer = answerInput.value.trim();
+      if (!activeItem || !userAnswer) {
+        gradeStatus.textContent = '답안을 먼저 입력하세요.';
+        return;
+      }
+
+      btnGrade.disabled = true;
+      gradeStatus.textContent = '논리 전개 검토 중...';
+      panelGrade.classList.remove('open');
+
+      try {
+        const res = await fetch(`${API_BASE}/api/grade`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: activeItem.date,
+            problem: activeItem.problem,
+            answer: userAnswer
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '채점 실패');
+
+        gradeResult.textContent = data.feedback || '';
+        renderMath(panelGrade);
+        panelGrade.classList.add('open');
+        gradeStatus.textContent = '검토 완료';
+      } catch (err) {
+        gradeStatus.textContent = `오류: ${err.message}`;
+      } finally {
+        btnGrade.disabled = false;
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      init();
+      updateAnswerPreview();
+    });
   </script>
 </body>
 </html>
