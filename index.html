@@ -69,31 +69,11 @@
 
     .meta {
       display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 14px;
-      flex-wrap: wrap;
-    }
-
-    .badge {
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: var(--badge-bg);
-      color: var(--text);
-    }
-
-    .badge.subject {
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-
-    .meta-right {
-      margin-left: auto;
-      display: flex;
+      justify-content: flex-end;
       align-items: center;
       gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
     }
 
     .problem-date {
@@ -266,25 +246,15 @@
 
     <main id="main-card" class="card">
       <div class="meta">
-        <span class="badge subject" id="p-subject"></span>
-        <span class="badge" id="p-difficulty"></span>
-        <div class="meta-right">
-          <span class="problem-date" id="p-date"></span>
-          <button id="btn-today" class="btn-today" type="button" hidden>오늘의 문제로</button>
-        </div>
+        <span class="problem-date" id="p-date"></span>
+        <button id="btn-today" class="btn-today" type="button" hidden>오늘의 문제로</button>
       </div>
       <h1 class="problem-title" id="p-title">문제를 불러오는 중...</h1>
       <div class="problem-body" id="p-body"></div>
 
       <div class="actions">
-        <button id="btn-hint" type="button">힌트 보기</button>
         <button id="btn-solution" type="button">풀이 보기</button>
         <span id="solution-notice" class="solution-notice"></span>
-      </div>
-
-      <div id="panel-hint" class="panel">
-        <div class="panel-label">Hint</div>
-        <div id="p-hint"></div>
       </div>
 
       <div id="panel-solution" class="panel">
@@ -346,13 +316,10 @@
     }
 
     function renderError(message) {
-      setText('p-subject', '오류');
-      setText('p-difficulty', '-');
       setText('p-date', currentToday);
       setText('p-title', '문제를 불러올 수 없습니다.');
       setText('p-body', message);
       document.getElementById('btn-today').hidden = true;
-      document.getElementById('btn-hint').disabled = true;
       document.getElementById('btn-solution').disabled = true;
       setText('solution-notice', '');
     }
@@ -361,24 +328,15 @@
       const unlocked = isSolutionUnlocked(item.date, currentToday);
       const unlockDate = addDays(item.date, 1);
 
-      setText('p-subject', item.subject || '전공');
-      setText('p-difficulty', item.difficulty || '-');
       setText('p-date', item.date || '');
       setText('p-title', item.title || '제목 없음');
       setText('p-body', item.problem || '');
-      setText('p-hint', item.hint || '등록된 힌트가 없습니다.');
 
       const btnToday = document.getElementById('btn-today');
       btnToday.hidden = Boolean(isLatest || !latestProblem);
 
-      const btnHint = document.getElementById('btn-hint');
       const btnSolution = document.getElementById('btn-solution');
-      const panelHint = document.getElementById('panel-hint');
       const panelSolution = document.getElementById('panel-solution');
-
-      btnHint.disabled = false;
-      btnHint.classList.remove('active');
-      panelHint.classList.remove('open');
 
       btnSolution.classList.remove('active');
       panelSolution.classList.remove('open');
@@ -448,7 +406,7 @@
 
           const meta = document.createElement('span');
           meta.className = 'archive-meta';
-          meta.textContent = `${item.subject || ''} · ${item.date || ''}`;
+          meta.textContent = item.date || '';
 
           li.appendChild(title);
           li.appendChild(meta);
@@ -463,12 +421,6 @@
     document.getElementById('btn-today').addEventListener('click', function () {
       if (!latestProblem) return;
       showProblem(latestProblem, true);
-    });
-
-    document.getElementById('btn-hint').addEventListener('click', function () {
-      if (this.disabled) return;
-      this.classList.toggle('active');
-      document.getElementById('panel-hint').classList.toggle('open');
     });
 
     document.getElementById('btn-solution').addEventListener('click', function () {
