@@ -89,6 +89,21 @@
       align-items: center;
     }
 
+    .row-between {
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    select {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 0.92rem;
+      max-width: 100%;
+    }
+
     .file-label {
       display: inline-flex;
       align-items: center;
@@ -220,6 +235,11 @@
       overflow-x: auto;
     }
 
+    .problem-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
     .status {
       margin-top: 10px;
       font-size: 0.9rem;
@@ -256,8 +276,18 @@
   <div class="wrap">
     <header>
       <h1>오늘의 수학</h1>
-      <p class="sub">풀이 사진을 최대 10장까지 올려 수식으로 변환하고 채점하세요.</p>
+      <p class="sub">문제를 확인하고 풀이 사진을 최대 10장까지 올려 수식으로 변환·채점하세요.</p>
     </header>
+
+    <section class="card">
+      <div class="row row-between">
+        <h2 style="margin: 0;">오늘의 문제</h2>
+        <select id="problemSelect" aria-label="문제 선택"></select>
+      </div>
+      <div id="problemTitle" class="problem-title"></div>
+      <div id="problemStatement" class="katex-box">문제를 불러오는 중...</div>
+      <div id="problemStatus" class="status"></div>
+    </section>
 
     <section class="card">
       <h2>1. 풀이 사진 업로드 (최대 10장)</h2>
@@ -291,11 +321,19 @@
 
   <script>
     const API_BASE = "https://patient-frog-8ae1.godtingstar0219.workers.dev";
+    const PROBLEMS_URL = "./problems.json";
     const MAX_IMAGES = 10;
     const MAX_EDGE = 1800;
     const JPEG_QUALITY = 0.85;
 
+    let problems = [];
+    let currentProblem = null;
     let selectedFiles = []; // { id, signature, name, mimeType, dataUrl, base64 }
+
+    const problemSelect = document.getElementById("problemSelect");
+    const problemTitle = document.getElementById("problemTitle");
+    const problemStatement = document.getElementById("problemStatement");
+    const problemStatus = document.getElementById("problemStatus");
 
     const photoInput = document.getElementById("photoInput");
     const ocrBtn = document.getElementById("ocrBtn");
@@ -315,15 +353,9 @@
       el.classList.toggle("error", isError);
     }
 
-    function renderMathPreview() {
-      const raw = latexInput.value.trim();
-      if (!raw) {
-        latexPreview.innerHTML = '<span style="color:#8b95a5;">수식 미리보기가 여기에 표시됩니다.</span>';
-        return;
-      }
-      latexPreview.textContent = raw;
+    function renderMathInContainer(el, fallbackHtml = "") {
       if (typeof renderMathInElement === "function") {
-        renderMathInElement(latexPreview, {
+        renderMathInElement(el, {
           delimiters: [
             { left: "$$", right: "$$", display: true },
             { left: "\\[", right: "\\]", display: true },
@@ -332,7 +364,77 @@
           ],
           throwOnError: false
         });
+      } else if (fallbackHtml) {
+        el.innerHTML = fallbackHtml;
       }
+    }
+
+    function renderProblem() {
+      if (!currentProblem) {
+        problemTitle.textContent = "";
+        problemStatement.textContent = "표시할 문제가 없습니다.";
+        return;
+      }
+
+      const datePrefix = currentProblem.date ? `[${currentProblem.date}] ` : "";
+      const titleText = currentProblem.title || `문제 ${currentProblem.id || ""}`;
+      problemTitle.textContent = `${datePrefix}${titleText}`;
+      problemStatement.textContent = currentProblem.statement || "";
+      renderMathInContainer(problemStatement);
+    }
+
+    async function loadProblems() {
+      setStatus(problemStatus, "문제 목록 불러오는 중...");
+      try {
+        const res = await fetch(`${PROBLEMS_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const raw = await res.json();
+        problems = Array.isArray(raw)
+          ? raw
+          : Object.entries(raw || {}).map(([date, item]) => ({
+              date,
+              ...(typeof item === "object" && item !== null ? item : { statement: String(item) })
+            }));
+
+        if (problems.length === 0) {
+          throw new Error("JSON에 문제가 비어 있습니다.");
+        }
+
+        problemSelect.innerHTML = "";
+        problems.forEach((p, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = p.date
+            ? `${p.date} — ${p.title || "문제"}`
+            : (p.title || `문제 ${idx + 1}`);
+          problemSelect.appendChild(opt);
+        });
+
+        const todayKst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+        const todayIdx = problems.findIndex((p) => p.date === todayKst);
+        const initialIdx = todayIdx >= 0 ? todayIdx : 0;
+
+        problemSelect.value = String(initialIdx);
+        currentProblem = problems[initialIdx];
+        renderProblem();
+        setStatus(problemStatus, `총 ${problems.length}개 문제 로드됨.`);
+      } catch (err) {
+        setStatus(problemStatus, `문제 JSON 로드 실패: ${err.message || err}`, true);
+        problemStatement.textContent = "problems.json 경로와 형식을 확인해 주세요.";
+      }
+    }
+
+    function renderMathPreview() {
+      const raw = latexInput.value.trim();
+      if (!raw) {
+        latexPreview.innerHTML = '<span style="color:#8b95a5;">수식 미리보기가 여기에 표시됩니다.</span>';
+        return;
+      }
+      latexPreview.textContent = raw;
+      renderMathInContainer(latexPreview);
     }
 
     async function compressToJpeg(file, maxEdge = MAX_EDGE, quality = JPEG_QUALITY) {
@@ -433,13 +535,14 @@
       const remaining = MAX_IMAGES - selectedFiles.length;
       if (remaining <= 0) {
         setStatus(ocrStatus, `사진은 최대 ${MAX_IMAGES}장까지만 올릴 수 있습니다.`, true);
+        photoInput.value = "";
         return;
       }
 
       const targets = deduped.slice(0, remaining);
       if (deduped.length > remaining) {
         setStatus(ocrStatus, `최대 ${MAX_IMAGES}장까지만 반영되어 ${targets.length}장만 추가됩니다.`);
-      } else {
+      } else if (targets.length > 0) {
         setStatus(ocrStatus, `이미지 ${targets.length}장 압축 중...`);
       }
 
@@ -482,7 +585,14 @@
             images: selectedFiles.map(({ mimeType, base64 }) => ({
               mimeType,
               data: base64
-            }))
+            })),
+            problem: currentProblem
+              ? {
+                  id: currentProblem.id ?? currentProblem.date ?? "",
+                  title: currentProblem.title ?? "",
+                  statement: currentProblem.statement ?? ""
+                }
+              : null
           })
         });
 
@@ -517,7 +627,16 @@
         const res = await fetch(`${API_BASE}/api/grade`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ submission })
+          body: JSON.stringify({
+            submission,
+            problem: currentProblem
+              ? {
+                  id: currentProblem.id ?? currentProblem.date ?? "",
+                  title: currentProblem.title ?? "",
+                  statement: currentProblem.statement ?? ""
+                }
+              : null
+          })
         });
 
         const data = await res.json().catch(() => ({}));
@@ -526,6 +645,7 @@
         }
 
         gradeResult.textContent = data.feedback ?? data.result ?? JSON.stringify(data, null, 2);
+        renderMathInContainer(gradeResult);
         gradeResult.className = "result-box ok";
         gradeResult.hidden = false;
         setStatus(gradeStatus, "채점 완료.");
@@ -539,6 +659,12 @@
       }
     }
 
+    problemSelect.addEventListener("change", (e) => {
+      const idx = Number(e.target.value);
+      currentProblem = problems[idx] || null;
+      renderProblem();
+    });
+
     photoInput.addEventListener("change", (e) => handleFilesSelected(e.target.files));
     ocrBtn.addEventListener("click", runOcr);
     clearPhotosBtn.addEventListener("click", () => {
@@ -550,6 +676,7 @@
     gradeBtn.addEventListener("click", runGrade);
 
     window.addEventListener("DOMContentLoaded", () => {
+      loadProblems();
       renderPreviews();
       renderMathPreview();
     });
