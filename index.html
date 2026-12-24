@@ -225,13 +225,39 @@
       display: block;
     }
 
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .photo-item {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
     .photo-preview {
       display: block;
-      max-width: 100%;
-      max-height: 260px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      margin-bottom: 8px;
+      width: 100%;
+      height: 128px;
+      object-fit: cover;
+      border: none;
+      border-radius: 0;
+      margin-bottom: 0;
+    }
+
+    .photo-remove {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 2px 7px;
+      font-size: 0.76rem;
+      line-height: 1.3;
+      border-radius: 6px;
     }
 
     .answer-input {
@@ -335,16 +361,16 @@
 
       <div class="upload-row">
         <label class="badge" style="cursor: pointer;">
-          사진 선택
-          <input id="photo-input" type="file" accept="image/*" hidden />
+          사진 선택 (최대 10장)
+          <input id="photo-input" type="file" accept="image/*" multiple hidden />
         </label>
         <button id="btn-ocr" type="button" disabled>사진을 수식으로 변환</button>
         <span id="ocr-status" class="solution-notice"></span>
       </div>
 
       <div id="photo-box" class="photo-box">
-        <img id="photo-preview" class="photo-preview" alt="업로드한 풀이 미리보기" />
-        <button id="btn-clear-photo" class="btn-danger" type="button">사진 삭제</button>
+        <div id="photo-grid" class="photo-grid"></div>
+        <button id="btn-clear-photo" class="btn-danger" type="button">사진 전체 삭제</button>
       </div>
 
       <textarea
@@ -539,12 +565,12 @@
 
     // --- 답안 입력 · 사진 OCR · Gemini 논리 채점 ---
     const API_BASE = 'https://YOUR-WORKER-SUBDOMAIN.workers.dev';
-    let compressedImageBase64 = '';
-    let compressedImageMime = 'image/jpeg';
+    const MAX_PHOTOS = 10;
+    let selectedPhotos = []; // { mimeType, base64, dataUrl }
 
     const photoInput = document.getElementById('photo-input');
     const photoBox = document.getElementById('photo-box');
-    const photoPreview = document.getElementById('photo-preview');
+    const photoGrid = document.getElementById('photo-grid');
     const btnClearPhoto = document.getElementById('btn-clear-photo');
     const btnOcr = document.getElementById('btn-ocr');
     const ocrStatus = document.getElementById('ocr-status');
@@ -556,13 +582,47 @@
     const panelGrade = document.getElementById('panel-grade');
     const gradeResult = document.getElementById('grade-result');
 
+    function renderPhotos() {
+      photoGrid.textContent = '';
+      if (selectedPhotos.length === 0) {
+        photoBox.classList.remove('open');
+        btnOcr.disabled = true;
+        return;
+      }
+
+      selectedPhotos.forEach((photo, idx) => {
+        const item = document.createElement('div');
+        item.className = 'photo-item';
+
+        const img = document.createElement('img');
+        img.className = 'photo-preview';
+        img.src = photo.dataUrl;
+        img.alt = `업로드한 풀이 미리보기 ${idx + 1}`;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-danger photo-remove';
+        delBtn.textContent = '×';
+        delBtn.addEventListener('click', () => {
+          selectedPhotos.splice(idx, 1);
+          renderPhotos();
+          ocrStatus.textContent = selectedPhotos.length
+            ? `${selectedPhotos.length}장 선택됨`
+            : '사진이 삭제되었습니다.';
+        });
+
+        item.append(img, delBtn);
+        photoGrid.appendChild(item);
+      });
+
+      photoBox.classList.add('open');
+      btnOcr.disabled = false;
+    }
+
     function clearSelectedPhoto(statusMessage = '') {
-      compressedImageBase64 = '';
-      compressedImageMime = 'image/jpeg';
+      selectedPhotos = [];
       photoInput.value = '';
-      photoPreview.removeAttribute('src');
-      photoBox.classList.remove('open');
-      btnOcr.disabled = true;
+      renderPhotos();
       ocrStatus.textContent = statusMessage;
     }
 
@@ -573,36 +633,61 @@
 
     answerInput.addEventListener('input', updateAnswerPreview);
 
-    photoInput.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const maxSide = 1800;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-      img.onload = () => {
-        const maxSide = 1800;
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          URL.revokeObjectURL(url);
+          resolve({
+            mimeType: 'image/jpeg',
+            base64: dataUrl.split(',')[1],
+            dataUrl
+          });
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('이미지를 불러올 수 없습니다.'));
+        };
+        img.src = url;
+      });
+    }
 
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-        compressedImageMime = 'image/jpeg';
-        compressedImageBase64 = dataUrl.split(',')[1];
+    photoInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
 
-        photoPreview.src = dataUrl;
-        photoBox.classList.add('open');
-        btnOcr.disabled = false;
-        ocrStatus.textContent = '사진 준비 완료';
-        URL.revokeObjectURL(url);
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        clearSelectedPhoto('이미지를 불러올 수 없습니다.');
-      };
-      img.src = url;
+      const remaining = MAX_PHOTOS - selectedPhotos.length;
+      if (remaining <= 0) {
+        photoInput.value = '';
+        ocrStatus.textContent = `최대 ${MAX_PHOTOS}장까지만 선택할 수 있습니다.`;
+        return;
+      }
+
+      const targets = files.slice(0, remaining);
+      ocrStatus.textContent = `${targets.length}장 압축 중...`;
+
+      try {
+        const compressed = await Promise.all(targets.map(compressImageFile));
+        selectedPhotos.push(...compressed);
+        renderPhotos();
+        ocrStatus.textContent = files.length > remaining
+          ? `최대 ${MAX_PHOTOS}장 제한으로 ${targets.length}장만 추가됨 (총 ${selectedPhotos.length}장)`
+          : `${selectedPhotos.length}장 준비 완료`;
+      } catch (err) {
+        ocrStatus.textContent = err.message || '이미지를 불러올 수 없습니다.';
+      } finally {
+        photoInput.value = '';
+      }
     });
 
     btnClearPhoto.addEventListener('click', () => {
@@ -610,22 +695,24 @@
     });
 
     btnOcr.addEventListener('click', async () => {
-      if (!compressedImageBase64) return;
+      if (selectedPhotos.length === 0) return;
       btnOcr.disabled = true;
-      ocrStatus.textContent = '손글씨를 수식으로 변환 중...';
+      ocrStatus.textContent = `손글씨 ${selectedPhotos.length}장을 수식으로 변환 중...`;
       try {
         const res = await fetch(`${API_BASE}/api/ocr`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            mimeType: compressedImageMime,
-            imageBase64: compressedImageBase64
+            images: selectedPhotos.map(({ mimeType, base64 }) => ({
+              mimeType,
+              imageBase64: base64
+            }))
           })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || '변환 실패');
 
-        const converted = data.latex || '';
+        const converted = data.latex || data.text || '';
         answerInput.value = answerInput.value
           ? `${answerInput.value}\n\n${converted}`
           : converted;
@@ -634,7 +721,7 @@
       } catch (err) {
         ocrStatus.textContent = `오류: ${err.message}`;
       } finally {
-        btnOcr.disabled = Boolean(!compressedImageBase64);
+        btnOcr.disabled = selectedPhotos.length === 0;
       }
     });
 
