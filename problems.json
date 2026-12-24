@@ -16,7 +16,7 @@
     "solution": "$Av_1 = \\lambda_1 v_1$, $Av_2 = \\lambda_2 v_2\\;(\\lambda_1 \\neq \\lambda_2)$라 하면,<br>$$\\lambda_1 v_1^T v_2 = (Av_1)^T v_2 = v_1^T A^T v_2 = v_1^T A v_2 = \\lambda_2 v_1^T v_2$$<br>따라서 $(\\lambda_1 - \\lambda_2)(v_1^T v_2) = 0$이고, $\\lambda_1 \\neq \\lambda_2$이므로 $v_1^T v_2 = 0$입니다."
   },
   {
-    "date": "2026-12-21",,
+    "date": "2026-12-21",
     "problem": "위상공간 $X$가 콤팩트이고 $f : X \\to Y$가 연속함수일 때, 상 $f(X)$가 $Y$의 콤팩트 부분공간임을 증명하시오.",
     "solution": "$\\{U_\\alpha\\}_{\\alpha \\in I}$를 $f(X)$의 임의의 열린 덮개라 하자. $f$가 연속이므로 각 $f^{-1}(U_\\alpha)$는 $X$에서 열린집합이며, $X = \\bigcup_{\\alpha \\in I} f^{-1}(U_\\alpha)$이다. $X$가 콤팩트이므로 유한 부분덮개 $X = \\bigcup_{k=1}^n f^{-1}(U_{\\alpha_k})$가 존재하고, 따라서 $f(X) = \\bigcup_{k=1}^n U_{\\alpha_k}$이다."
   }
