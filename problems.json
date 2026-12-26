@@ -1,7 +1,7 @@
 [
   {
     "date": "2026-12-27",
-    "problem": "복소수체 $\mathbb{C}$ 위의 $n \times n$ 행렬 $A, B$가 $A^k = O$ (적당한 양의 정수 $k$)이고 $AB = BA$를 만족할 때, $\det(A + B) = \det(B)$임을 증명하시오.",
+    "problem": "복소수체 $mathbb{C}$ 위의 $n \times n$ 행렬 $A, B$가 $A^k = O$ (적당한 양의 정수 $k$)이고 $AB = BA$를 만족할 때, $det(A + B) = det(B)$임을 증명하시오.",
     "solution":""
   }
   {
